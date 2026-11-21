@@ -1,0 +1,288 @@
+{
+  "name": "FIN Backup - Google Drive",
+  "nodes": [
+    {
+      "id": "8c6a2108-ed59-5388-8b8f-27bf292440a9",
+      "name": "Todo dia 01:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2d0b666-6eae-5dab-b70a-7302f14e9631",
+      "name": "POST backup-agora",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "path": "fin-api/backup-agora",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "15c7b0d8-3086-5acc-9021-9c4960180def"
+    },
+    {
+      "id": "63573129-697c-5a91-a558-f7e7ad9eb991",
+      "name": "Ler último backup",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/home/node/.n8n-files/backups-fin/ultimo/fin-*.sql.gz",
+        "options": {}
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "99572ae8-3af4-5e9f-ae4f-762d488fe77d",
+      "name": "Mais recente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\n// ultimo/ tem um arquivo só; a ordenação fica por garantia (fin-AAAAMMDD-HHMM.sql.gz: alfabética = cronológica)\nconst itens = $input.all().filter((i) => i.binary?.data?.fileName);\nif (!itens.length) throw new Error('Nenhum backup encontrado em ~/backups/fin/ultimo');\nitens.sort((a, b) => a.binary.data.fileName.localeCompare(b.binary.data.fileName));\nconst maisRecente = itens.at(-1);\n// Backup vazio ou truncado não pode ir ao Drive: falha para o fluxo de erro mandar e-mail\nconst buf = await this.helpers.getBinaryDataBuffer($input.all().indexOf(maisRecente), 'data');\nif (buf.length < 1024) {\n  throw new Error(`Backup ${maisRecente.binary.data.fileName} pequeno demais (${buf.length} bytes): o pg_dump provavelmente falhou`);\n}\n// Cron parado: não reenviar o mesmo backup velho todo dia sem ninguém saber\nconst m = maisRecente.binary.data.fileName.match(/^fin-(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})\\.sql\\.gz$/);\nif (!m) throw new Error(`Nome de backup inesperado: ${maisRecente.binary.data.fileName}`);\nconst horas = (Date.now() - Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) / 36e5;\nif (horas > 48) {\n  throw new Error(`O backup mais recente (${maisRecente.binary.data.fileName}) tem ${Math.floor(horas)} h: o cron fin-backup.sh parou?`);\n}\nreturn [maisRecente];\n"
+      }
+    },
+    {
+      "id": "9ca18b55-2611-5b53-b4b4-a80e91f90aaf",
+      "name": "Enviar ao Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        750,
+        100
+      ],
+      "parameters": {
+        "name": "={{ $binary.data.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ID_DA_SUA_PASTA_NO_DRIVE"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "XPnZcXxmcXAiFZ70",
+          "name": "Google Drive - Personal"
+        }
+      }
+    },
+    {
+      "id": "8b1da6ec-122d-5611-8cb6-7c7574a6fad5",
+      "name": "Listar antigos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1000,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"'ID_DA_SUA_PASTA_NO_DRIVE' in parents and trashed = false and createdTime < '\" + $now.minus({ days: 30 }).toUTC().toISO() + \"'\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name)"
+            },
+            {
+              "name": "pageSize",
+              "value": "100"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "XPnZcXxmcXAiFZ70",
+          "name": "Google Drive - Personal"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "574b4808-6c0a-521c-9073-61128d546ac5",
+      "name": "Separar antigos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst files = $input.first().json.files || [];\nreturn files.map((f) => ({ json: { id: f.id, name: f.name } }));\n"
+      }
+    },
+    {
+      "id": "3608376f-cde6-5a54-a4c8-e4db090967f4",
+      "name": "Mandar para a lixeira",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1500,
+        100
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"trashed\": true}"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "XPnZcXxmcXAiFZ70",
+          "name": "Google Drive - Personal"
+        }
+      }
+    },
+    {
+      "id": "e2cfb61d-d953-5688-a091-b7dd76a0364c",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nreturn [{ json: { enviado: $('Mais recente').first().binary.data.fileName, pasta: 'Backups Fin' } }];\n"
+      },
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "Todo dia 01:00": {
+      "main": [
+        [
+          {
+            "node": "Ler último backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST backup-agora": {
+      "main": [
+        [
+          {
+            "node": "Ler último backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler último backup": {
+      "main": [
+        [
+          {
+            "node": "Mais recente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mais recente": {
+      "main": [
+        [
+          {
+            "node": "Enviar ao Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar ao Drive": {
+      "main": [
+        [
+          {
+            "node": "Listar antigos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar antigos": {
+      "main": [
+        [
+          {
+            "node": "Separar antigos",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar antigos": {
+      "main": [
+        [
+          {
+            "node": "Mandar para a lixeira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "OZvB1kHiY50y_mD8Uw0zK",
+    "timezone": "America/Sao_Paulo",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}

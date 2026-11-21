@@ -1,0 +1,70 @@
+# Login do painel: snippet (fin_auth) gerado por fin-sessao.sh (chamado por fin-senha.sh e fin-sair-de-todos.sh)
+import /etc/caddy/fin-auth.caddy
+
+fin.exemplo.com.br {
+	# Log de acesso em JSON: o fail2ban do host lê daqui as senhas erradas (401 com Authorization).
+	# Cookie e Authorization saem como "REDACTED" (padrão do Caddy).
+	log {
+		output file /var/log/caddy/acesso.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+	# Ícones e manifesto do app: o celular busca sem login ao instalar (não têm dados)
+	@fin_publico path /fin/manifest.webmanifest /fin/favicon.svg /fin/icon-192.png /fin/icon-512.png /fin/apple-touch-icon.png
+	handle @fin_publico {
+		root * /srv/fin
+		uri strip_prefix /fin
+		file_server
+	}
+
+	# Painel FIN e a API dele no n8n: só com login ou cookie de sessão
+	@fin path /fin /fin/* /webhook/fin-api/* /webhook-test/fin-api/*
+
+	handle @fin {
+		# route mantém a ordem escrita: nada é servido antes da autenticação,
+		# e o Set-Cookie do fin_auth só roda depois do basic_auth aprovar
+		route {
+			# Barreira contra outro site: o navegador manda Origin em todo POST, até no fetch do próprio app.
+			# Sem Origin (curl, script) também é recusado: ninguém além do app chama a API.
+			@fin_api_outro_site {
+				path /webhook/fin-api/* /webhook-test/fin-api/*
+				not method GET HEAD
+				not header Origin https://fin.exemplo.com.br
+			}
+			respond @fin_api_outro_site "Origem não permitida" 403
+			import fin_auth
+			redir /fin /fin/
+			handle_path /fin/* {
+				root * /srv/fin
+				# Cache: os arquivos de assets/ têm o hash no nome (mudou o código, muda o nome), então podem ficar
+				# guardados para sempre. O resto (index.html, version.json) é sempre conferido com o servidor:
+				# sem isso o app instalado no celular continuava abrindo a versão antiga por dias.
+				@fin_assets path /assets/*
+				header @fin_assets Cache-Control "public, max-age=31536000, immutable"
+				@fin_paginas not path /assets/*
+				header @fin_paginas Cache-Control "no-cache"
+				try_files {path} /index.html
+				file_server
+			}
+			handle {
+				reverse_proxy n8n:5678 {
+					# O n8n não precisa das credenciais; sem isso elas ficariam gravadas nas execuções
+					header_up -Cookie
+					header_up -Authorization
+					# Quem está usando (vem do fin_auth): o n8n filtra os dados por ele.
+					# Substitui qualquer X-Fin-Usuario que o navegador tenha mandado.
+					header_up X-Fin-Usuario {fin_usuario}
+				}
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy n8n:5678 {
+			flush_interval -1
+		}
+	}
+}

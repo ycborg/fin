@@ -1,0 +1,50 @@
+# Segredos: chave da API do n8n e qualquer variação de .env
+.env
+.env.*
+!.env.example
+*.local.json
+
+# Login do painel Fin (segredo do cookie e hash da senha), gerado na VM por fin-sessao.sh
+fin-auth.caddy
+fin-auth.caddy.*
+*.bak
+
+# Chaves e certificados
+*.pem
+*.key
+*.crt
+*.p12
+id_rsa*
+id_ed25519*
+
+# Backups e dumps do banco (dados financeiros)
+backups/
+*.sql.gz
+*.dump
+*.tmp
+
+# Logs (o log de acesso do Caddy tem IPs e URLs)
+*.log
+caddy-logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# App
+node_modules/
+dist/
+.claude/
+*.tsbuildinfo
+
+# Ids da minha instância do n8n (fluxos e credenciais): cada um tem os seus
+n8n/fin/workflows/*.id

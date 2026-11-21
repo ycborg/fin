@@ -1,0 +1,23 @@
+# Limite de tentativas de senha no Fin. 10 senhas erradas em 10 min => IP bloqueado 1 h;
+# quem reincide fica bloqueado o dobro a cada vez, até 1 semana.
+# A margem de 10 cobre o Safari reenviando uma senha antiga guardada depois de trocar a senha.
+# Desbanir: sudo fail2ban-client set caddy-fin unbanip <IP>
+[caddy-fin]
+enabled  = true
+filter   = caddy-fin
+backend  = polling
+logpath  = /home/ubuntu/docker/n8n/caddy-logs/acesso.log
+maxretry = 10
+findtime = 10m
+bantime  = 1h
+bantime.increment = true
+bantime.maxtime   = 1w
+# As portas 80/443 são publicadas pelo Docker: o tráfego passa pela FORWARD, não pela INPUT.
+# DOCKER-USER é a cadeia que o Docker reserva para regras nossas (antes das dele).
+# allports + all: bloqueia também o HTTP/3 (UDP 443). Não afeta o SSH do host (INPUT).
+banaction = iptables-allports
+chain     = DOCKER-USER
+protocol  = all
+# Nunca banir endereços internos: se o IPv6 chegar pelo docker-proxy, o Caddy vê o gateway 172.x
+# e banir esse IP derrubaria todo mundo
+ignoreip  = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16

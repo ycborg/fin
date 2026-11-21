@@ -1,0 +1,138 @@
+[
+  {
+    "id": "alimentacao",
+    "nome": "Alimentação",
+    "natureza": "expense",
+    "cor": "#C98A6E",
+    "dica": "restaurante, mercado, iFood",
+    "ordemPrompt": 1
+  },
+  {
+    "id": "compras",
+    "nome": "Compras",
+    "natureza": "expense",
+    "cor": "#A98BB0",
+    "dica": "roupas, eletrônicos, casa",
+    "ordemPrompt": 7
+  },
+  {
+    "id": "transporte",
+    "nome": "Transporte",
+    "natureza": "expense",
+    "cor": "#7F9FB8",
+    "dica": "Uber, gasolina, ônibus",
+    "ordemPrompt": 2
+  },
+  {
+    "id": "contas",
+    "nome": "Contas",
+    "natureza": "expense",
+    "cor": "#C9A66B",
+    "dica": "luz, água, internet, aluguel, celular",
+    "ordemPrompt": 3
+  },
+  {
+    "id": "lazer",
+    "nome": "Lazer",
+    "natureza": "expense",
+    "cor": "#C48A97",
+    "dica": "cinema, jogos, viagens, hobbies",
+    "ordemPrompt": 4
+  },
+  {
+    "id": "saude",
+    "nome": "Saúde",
+    "natureza": "expense",
+    "cor": "#86A88A",
+    "dica": "farmácia, médico, academia",
+    "ordemPrompt": 5
+  },
+  {
+    "id": "educacao",
+    "nome": "Educação",
+    "natureza": "expense",
+    "cor": "#8E93C0",
+    "dica": "cursos, livros, faculdade",
+    "ordemPrompt": 6
+  },
+  {
+    "id": "servicos",
+    "nome": "Serviços",
+    "natureza": "expense",
+    "cor": "#8FA3A0",
+    "dica": "cabeleireiro, costureira, mecânico de bike, conserto, mão de obra",
+    "ordemPrompt": 8
+  },
+  {
+    "id": "assinaturas",
+    "nome": "Assinaturas",
+    "natureza": "expense",
+    "cor": "#C4C47A",
+    "dica": "cobrança recorrente de app ou plataforma: Spotify, Netflix, Prime Video, Crunchyroll, Google One, Google AI Pro, servidor/nuvem",
+    "ordemPrompt": 9
+  },
+  {
+    "id": "presentes",
+    "nome": "Presentes",
+    "natureza": "expense",
+    "cor": "#D9776A",
+    "dica": "algo comprado para dar a alguém: presente, flores, \"doce para a namorada\"",
+    "ordemPrompt": 10
+  },
+  {
+    "id": "investimentos",
+    "nome": "Investimentos",
+    "natureza": "expense",
+    "cor": "#7FB3B0",
+    "dica": "aportes",
+    "ordemPrompt": 11
+  },
+  {
+    "id": "vrva",
+    "nome": "VR/VA",
+    "natureza": "income",
+    "cor": "#A9BF86",
+    "dica": null,
+    "ordemPrompt": 13
+  },
+  {
+    "id": "vt",
+    "nome": "VT",
+    "natureza": "income",
+    "cor": "#8DB5C9",
+    "dica": null,
+    "ordemPrompt": 14
+  },
+  {
+    "id": "salario",
+    "nome": "Salário",
+    "natureza": "income",
+    "cor": "#B5C98E",
+    "dica": "salário",
+    "ordemPrompt": 12
+  },
+  {
+    "id": "reembolso",
+    "nome": "Reembolso",
+    "natureza": "income",
+    "cor": "#A8C3A0",
+    "dica": "devoluções, estornos, cashback, dinheiro que voltou",
+    "ordemPrompt": 15
+  },
+  {
+    "id": "extra",
+    "nome": "Extra",
+    "natureza": "income",
+    "cor": "#D6C27F",
+    "dica": "bicos, freelas, presentes e dinheiro recebidos",
+    "ordemPrompt": 16
+  },
+  {
+    "id": "outros",
+    "nome": "Outros",
+    "natureza": "neutral",
+    "cor": "#8A877F",
+    "dica": null,
+    "ordemPrompt": 17
+  }
+]

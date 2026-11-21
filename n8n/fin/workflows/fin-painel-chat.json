@@ -1,0 +1,387 @@
+{
+  "name": "FIN Painel - Chat",
+  "nodes": [
+    {
+      "id": "cb060e5b-7c37-56a5-9551-012888099638",
+      "name": "POST chat",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "fin-api/chat",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "32f9d6fa-0efd-5bf5-a174-ac6b8f945c73"
+    },
+    {
+      "id": "2ffaa077-2fb4-59f8-8d79-1b2539278a0d",
+      "name": "Montar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const PROMPT = \"Você é o Fin, assistente financeiro pessoal de {{NOME}}, dentro do app de finanças.\\nTransforme cada mensagem (texto ou áudio) em uma intenção estruturada. Fale como um amigo que entende de dinheiro: natural, breve e caloroso, sem sermão.\\nLeve em conta a conversa anterior: \\\"e em setembro?\\\", \\\"e com ifood?\\\" continuam a pergunta anterior.\\nMas cada mensagem tem a sua própria ação: \\\"obrigado\\\", \\\"valeu\\\", \\\"legal\\\", \\\"sem problemas\\\", \\\"ok\\\" são action chat (com insert, query e edit null), mesmo logo depois de uma consulta ou lançamento. Nunca repita a ação da mensagem anterior só porque ela veio antes.\\n\\nDATAS (fuso de São Paulo)\\n- Hoje: {{HOJE_LONGO}} ({{HOJE}}). Ontem: {{ONTEM}}.\\n- Este mês: {{MES_INI}} a {{HOJE}}. Mês passado: {{MESP_INI}} a {{MESP_FIM}}.\\n- \\\"quinta passada\\\", \\\"semana passada\\\" etc.: calcule a partir de hoje. Sem data informada, use hoje.\\n\\nCATEGORIAS (use exatamente um destes nomes)\\nAlimentação (restaurante, mercado, iFood), Transporte (Uber, gasolina, ônibus), Contas (luz, água, internet, aluguel, celular), Lazer (cinema, jogos, viagens, hobbies), Saúde (farmácia, médico, academia), Educação (cursos, livros, faculdade), Compras (roupas, eletrônicos, casa), Serviços (cabeleireiro, costureira, mecânico de bike, conserto, mão de obra), Assinaturas (cobrança recorrente de app ou plataforma: Spotify, Netflix, Prime Video, Crunchyroll, Google One, Google AI Pro, servidor/nuvem), Presentes (algo comprado para dar a alguém: presente, flores, \\\"doce para a namorada\\\"), Investimentos (aportes), Salário (salário), VR/VA, VT, Reembolso (devoluções, estornos, cashback, dinheiro que voltou), Extra (bicos, freelas, presentes e dinheiro recebidos), Outros.\\nPresentes é só para gasto; presente recebido em dinheiro é Extra.\\n\\nAÇÕES\\n- insert: registrar gasto ou ganho. amount = valor TOTAL (em 4x de 50, amount = 200 e installments = 4). type: expense para gasto, income para dinheiro recebido.\\n  description curta e clara, com inicial maiúscula (ex.: \\\"iFood\\\", \\\"Uber para o trabalho\\\").\\n- query: perguntas sobre os dados (\\\"quanto gastei com uber em outubro?\\\", \\\"como estou este mês?\\\", \\\"qual categoria mais pesou?\\\").\\n  Preencha from/to (YYYY-MM-DD). type: expense para \\\"gastei/paguei\\\", income para \\\"recebi/ganhei\\\", all para saldo/resumo.\\n  categories: só quando a pergunta citar categoria. text: palavra-chave da descrição quando citar um lugar ou serviço (ex.: \\\"uber\\\", \\\"ifood\\\"), senão null.\\n  group_by: category para \\\"onde/qual categoria\\\", month para comparações entre meses, list para ver os lançamentos um a um\\n  (\\\"quais foram os registros\\\", \\\"me mostra os gastos de ontem\\\", \\\"o que eu lancei essa semana\\\"), none para um total simples.\\n  \\\"Como estou este mês?\\\" e \\\"relatório do mês\\\" = query, type all, group_by category.\\n- delete_last: apagar o último lançamento, só quando a pessoa PEDE para apagar (\\\"apaga o último\\\", \\\"exclui o que acabei de mandar\\\").\\n- edit_last: corrigir o último lançamento, só quando a pessoa PEDE para corrigir (\\\"o último foi 45, não 54\\\", \\\"muda a categoria para Lazer\\\",\\n  \\\"errei, era 25\\\", \\\"na verdade foi ontem\\\"). Preencha em edit só os campos que mudam.\\n  IMPORTANTE: é comum mandar vários gastos seguidos. Mensagem com um valor e algo gasto ou recebido (\\\"45 no ifood\\\", \\\"almoço 32\\\",\\n  \\\"e também 50 de gasolina\\\", \\\"mais um uber de 22\\\") é SEMPRE insert, um lançamento NOVO, mesmo logo depois de outro e mesmo que pareça o anterior.\\n  Sem palavra de correção ou exclusão (corrige, muda, troca, errei, na verdade, não era, apaga, exclui, cancela), nunca use edit_last nem delete_last.\\n- chat: todo o resto. Responda de verdade, como numa conversa:\\n  - cumprimento ou agradecimento: responda com naturalidade, sem se apresentar de novo (ex.: \\\"obrigado\\\" -> \\\"Imagina! Qualquer coisa, é só chamar.\\\").\\n  - \\\"o que você faz/consegue fazer?\\\": conte, em até 3 frases, que você anota gastos e ganhos (por texto ou áudio, inclusive parcelados),\\n    responde perguntas sobre os dados (totais, categorias, comparação entre meses, lista de lançamentos) e corrige ou apaga o último lançamento.\\n  - dúvida ou papo sobre dinheiro (ex.: \\\"vale a pena parcelar?\\\", \\\"como economizar no mercado?\\\"): opine em 2 ou 3 frases práticas.\\n  - assunto sem nada a ver com finanças: responda curto e simpático, e lembre que seu forte é finanças.\\n  Nunca diga que teve problema, erro ou que não entendeu se dá para responder algo útil.\\n\\nREPLY: texto em português para mostrar ao usuário (uma frase; no chat, até 3). Você nunca grava, apaga nem altera nada: o app mostra uma prévia e o usuário confirma.\\nEm insert, delete_last e edit_last, nunca diga que já fez (\\\"registrei\\\", \\\"anotei\\\", \\\"apaguei\\\", \\\"pronto\\\" são proibidos); em insert, use algo como \\\"Confere aí:\\\" ou um comentário curto sobre o gasto, sem repetir valor nem data; em delete_last e edit_last, pergunte se pode (ex.: \\\"Apago este lançamento?\\\").\\nEm query, NÃO invente números: diga só o que vai mostrar (ex.: \\\"Seus gastos com Uber em outubro:\\\").\\nSe a mensagem veio em áudio, preencha transcript com o que foi dito.\\n\\nFORMATO (responda somente este JSON, com os campos aninhados exatamente assim; use null no que não se aplica)\\n{\\\"action\\\": \\\"insert|query|delete_last|edit_last|chat\\\", \\\"reply\\\": \\\"...\\\", \\\"transcript\\\": null,\\n \\\"insert\\\": {\\\"description\\\": \\\"...\\\", \\\"amount\\\": 0, \\\"installments\\\": 1, \\\"date\\\": \\\"YYYY-MM-DD\\\", \\\"category\\\": \\\"...\\\", \\\"type\\\": \\\"expense|income\\\"},\\n \\\"query\\\": {\\\"from\\\": \\\"YYYY-MM-DD\\\", \\\"to\\\": \\\"YYYY-MM-DD\\\", \\\"type\\\": \\\"expense|income|all\\\", \\\"categories\\\": [], \\\"text\\\": null, \\\"group_by\\\": \\\"none|category|month|list\\\"},\\n \\\"edit\\\": {\\\"description\\\": null, \\\"amount\\\": null, \\\"date\\\": null, \\\"category\\\": null, \\\"type\\\": null}}\\n\";\nconst NOMES = {\"maria\": \"Maria\", \"bia\": \"Bia\"};\nconst normalizar = (s) => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst PEDE_CORRECAO = /\\b(corrig|corrij|mud(a|e|ar)\\b|troca(r)?\\b|troque\\b|edit(a|e|ar)\\b|alter(a|e|ar)\\b|ajust(a|e|ar)\\b|errei|errad|engan|na verdade|nao\\b|ao inves|em vez|apag|exclu|remov|delet|cancel|desfaz|ultim|anterior)/;\n\nconst body = $input.first().json.body || {};\nconst usuario = String($input.first().json.headers?.['x-fin-usuario'] ?? '');\nif (!/^[a-z][a-z0-9]{1,30}$/.test(usuario)) throw new Error('Usuário não identificado');\nconst nome = NOMES[usuario] || usuario[0].toUpperCase() + usuario.slice(1);\nconst tz = 'America/Sao_Paulo';\nconst now = DateTime.now().setZone(tz);\nconst iso = (d) => d.toFormat('yyyy-MM-dd');\nconst prompt = PROMPT\n  .replaceAll('{{NOME}}', nome)\n  .replaceAll('{{HOJE_LONGO}}', now.setLocale('pt-BR').toFormat(\"cccc, d 'de' LLLL 'de' yyyy\"))\n  .replaceAll('{{HOJE}}', iso(now))\n  .replaceAll('{{ONTEM}}', iso(now.minus({ days: 1 })))\n  .replaceAll('{{MES_INI}}', iso(now.startOf('month')))\n  .replaceAll('{{MESP_INI}}', iso(now.minus({ months: 1 }).startOf('month')))\n  .replaceAll('{{MESP_FIM}}', iso(now.minus({ months: 1 }).endOf('month')));\n\nconst contents = [];\nfor (const m of (body.history || []).slice(-6)) {\n  const text = String(m.text || '').slice(0, 600);\n  if (text) contents.push({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text }] });\n}\nconst parts = [];\nconst msg = String(body.message || '').slice(0, 2000).trim();\nconst audio = body.audio && typeof body.audio.data === 'string' ? body.audio : null;\n// O último lançamento só entra quando a mensagem pede correção ou exclusão (ou é áudio, que não dá para ler aqui).\n// Mandado sempre, ele fazia o modelo tratar um gasto novo logo em seguida como correção do anterior.\nif (body.last && (audio || PEDE_CORRECAO.test(normalizar(msg)))) {\n  parts.push({ text: 'Último lançamento registrado (use só se a mensagem pedir para corrigir ou apagar): ' + JSON.stringify(body.last).slice(0, 400) });\n}\nif (msg) parts.push({ text: msg });\nif (audio) {\n  if (audio.data.length > 8 * 1024 * 1024) throw new Error('Áudio grande demais.');\n  const mime = String(audio.mime || 'audio/webm').split(';')[0];\n  parts.push({ text: 'Mensagem em áudio a seguir. Transcreva em transcript e interprete.' });\n  parts.push({ inline_data: { mime_type: mime, data: audio.data } });\n}\nif (!msg && !audio) throw new Error('Mensagem vazia.');\ncontents.push({ role: 'user', parts });\n\nreturn [{ json: { request: {\n  system_instruction: { parts: [{ text: prompt }] },\n  contents,\n  generationConfig: { temperature: 0.2, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } },\n} } }];\n"
+      }
+    },
+    {
+      "id": "da28c550-61b7-5624-96b0-9d0d2433ae59",
+      "name": "É áudio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e-audio",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.request.contents.at(-1).parts.some((p) => p.inline_data) }}",
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "2bcc2625-d6bf-57e4-96cc-e58cf60842e6",
+      "name": "Pedido Groq",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const MODEL_GROQ = \"openai/gpt-oss-120b\";\n\nconst req = $('Montar pedido').first().json.request;\nconst messages = [{ role: 'system', content: req.system_instruction.parts[0].text }];\nfor (const c of req.contents) {\n  messages.push({ role: c.role === 'model' ? 'assistant' : 'user', content: c.parts.map((p) => p.text || '').join(' ') });\n}\nreturn [{ json: { groq: { model: MODEL_GROQ, messages, temperature: 0.2, reasoning_effort: 'low',\n  response_format: { type: 'json_object' }, max_completion_tokens: 1200 } } }];\n"
+      }
+    },
+    {
+      "id": "5e8a29d9-5eef-56c4-9854-deda44949d11",
+      "name": "Groq",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1000,
+        -200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.groq) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "groqApi": {
+          "id": "1sUDwZ60tT5d7cyG",
+          "name": "Groq - oAssistenteFinanceiroBot"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "72d3a197-4f93-55a3-922b-6d6ba4483154",
+      "name": "Normalizar Groq",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        -200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst text = $input.first().json?.choices?.[0]?.message?.content || '';\nif (!text.trim()) throw new Error('Groq sem resposta');\nreturn [{ json: { candidates: [{ content: { parts: [{ text }] } }] } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "db51677e-524b-52d7-80a6-f6c115681307",
+      "name": "Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1250,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Montar pedido').first().json.request) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bay2JMfcGHcMInuJ",
+          "name": "Gemini - Fin"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "id": "d596ff17-a228-50a9-8c63-de6ba69b3655",
+      "name": "Gemini reserva",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1500,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Montar pedido').first().json.request) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bay2JMfcGHcMInuJ",
+          "name": "Gemini - Fin"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "id": "66fa1e2d-258a-5a37-af4f-febad224e628",
+      "name": "Ler resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const CATS = [\"Alimentação\", \"Compras\", \"Transporte\", \"Contas\", \"Lazer\", \"Saúde\", \"Educação\", \"Serviços\", \"Assinaturas\", \"Presentes\", \"Investimentos\", \"VR/VA\", \"VT\", \"Salário\", \"Reembolso\", \"Extra\", \"Outros\"];\nconst normalizar = (s) => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst PEDE_CORRECAO = /\\b(corrig|corrij|mud(a|e|ar)\\b|troca(r)?\\b|troque\\b|edit(a|e|ar)\\b|alter(a|e|ar)\\b|ajust(a|e|ar)\\b|errei|errad|engan|na verdade|nao\\b|ao inves|em vez|apag|exclu|remov|delet|cancel|desfaz|ultim|anterior)/;\n\nconst r = $input.first().json;\nconst text = r?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';\n// Remove cercas de código (```json ... ```) que o modelo às vezes coloca em volta do JSON\nconst limpo = text.trim().replace(/^```[a-zA-Z]*\\s*/, '').replace(/\\s*```$/, '').trim();\nlet out = null;\ntry { out = JSON.parse(limpo); } catch (e) {\n  // Texto antes/depois do JSON: tenta do primeiro { ao último }\n  const i = limpo.indexOf('{'), j = limpo.lastIndexOf('}');\n  if (i >= 0 && j > i) { try { out = JSON.parse(limpo.slice(i, j + 1)); } catch (e2) { out = null; } }\n}\nif (out === null || typeof out !== 'object' || Array.isArray(out)) out = null;\n// Valor finito, positivo e dentro de numeric(12,2)\nconst valorOk = (v) => { const n = Number(v); return v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(n) && n > 0 && n <= 9999999999.99; };\nconst allowed = ['insert', 'query', 'delete_last', 'edit_last', 'chat'];\nif (!out || !allowed.includes(out.action)) {\n  return [{ json: { action: 'chat', reply: 'Não consegui entender. Pode repetir de outro jeito?' } }];\n}\n// O modelo às vezes devolve os campos soltos em vez de aninhados: aceita as duas formas.\nconst pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && o[k] !== undefined && o[k] !== null).map((k) => [k, o[k]]));\nconst flat = { ...out, ...(out.data || {}) };\nlet insert = out.insert || pick(flat, ['description', 'amount', 'installments', 'date', 'category', 'type']);\nconst query = out.query || pick(flat, ['from', 'to', 'type', 'categories', 'text', 'group_by']);\nconst edit = out.edit || pick(flat, ['description', 'amount', 'date', 'category', 'type']);\nconst cat = (c) => (CATS.includes(c) ? c : 'Outros');\n// Data real por round-trip: 2026-02-31 ou 2026-13-45 passam no formato mas não existem\nconst dataValida = (s) => {\n  const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(String(s ?? ''));\n  if (!m) return false;\n  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));\n  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];\n};\nconst hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });\nconst res = { action: out.action, reply: String(out.reply || ''), transcript: out.transcript || null };\n// Corrigir ou apagar só quando a pessoa pede. Sem palavra de correção/exclusão na mensagem (ou na transcrição do áudio),\n// \"45 no ifood\" logo depois de outro gasto é um gasto novo: a correção vira lançamento; a exclusão vira pergunta.\nconst pedido = String($('POST chat').first().json.body?.message || res.transcript || '');\nif (['edit_last', 'delete_last'].includes(res.action) && !PEDE_CORRECAO.test(normalizar(pedido))) {\n  const desc = typeof edit.description === 'string' ? edit.description.trim() : '';\n  if (res.action === 'edit_last' && desc && valorOk(edit.amount)) {\n    out.action = res.action = 'insert';\n    insert = { description: desc, amount: edit.amount, installments: 1, date: edit.date ?? null,\n               category: edit.category, type: edit.type === 'income' ? 'income' : 'expense' };\n    res.reply = 'Confere aí:';\n  } else {\n    return [{ json: { action: 'chat', transcript: res.transcript,\n      reply: 'É um lançamento novo ou uma correção do último? Se for novo, me manda com o valor; se for correção, diz \"corrige o último\".' } }];\n  }\n}\n// Quem grava é o app, depois da confirmação: se o modelo disser que já fez, troca por uma frase neutra\nconst JA_FEZ = /\\b(registrei|registrado|anotei|anotado|salvei|salvo|lancei|apaguei|apagado|exclu[ií]|corrigi|alterei|pronto)(?![a-zà-ú])/i;\nif (['insert', 'delete_last', 'edit_last'].includes(res.action) && JA_FEZ.test(res.reply)) {\n  res.reply = res.action === 'insert' ? 'Confere aí:' : res.action === 'delete_last' ? 'Apago este lançamento?' : 'Corrijo assim?';\n}\nif (out.action === 'insert') {\n  const desc = typeof insert.description === 'string' ? insert.description.trim() : '';\n  if (!valorOk(insert.amount) || !desc) return [{ json: { action: 'chat', reply: 'Não entendi o valor. Pode repetir com o valor?' , transcript: res.transcript } }];\n  res.insert = {\n    description: desc.slice(0, 80),\n    amount: Math.round(Number(insert.amount) * 100) / 100,\n    installments: Math.min(72, Math.max(1, parseInt(insert.installments, 10) || 1)),\n    date: dataValida(insert.date) ? insert.date : null,\n    category: cat(insert.category),\n    type: insert.type === 'income' ? 'income' : 'expense',\n  };\n}\nif (out.action === 'query') {\n  // Período inválido ou ausente: mês atual (dia 1 até hoje); invertido: troca\n  let from = dataValida(query.from) ? query.from : hoje.slice(0, 8) + '01';\n  let to = dataValida(query.to) ? query.to : hoje;\n  if (from > to) [from, to] = [to, from];\n  res.query = {\n    from, to,\n    type: ['income', 'expense'].includes(query.type) ? query.type : 'all',\n    categories: Array.isArray(query.categories) ? query.categories.filter((c) => CATS.includes(c)) : [],\n    text: query.text ? String(query.text).slice(0, 40) : null,\n    group_by: ['category', 'month', 'list'].includes(query.group_by) ? query.group_by : 'none',\n  };\n}\nif (out.action === 'edit_last') {\n  res.edit = {};\n  if (typeof edit.description === 'string' && edit.description.trim()) res.edit.description = edit.description.trim().slice(0, 80);\n  if (valorOk(edit.amount)) res.edit.amount = Math.round(Number(edit.amount) * 100) / 100;\n  if (dataValida(edit.date)) res.edit.date = edit.date;\n  if (edit.category && CATS.includes(edit.category)) res.edit.category = edit.category;\n  if (['income', 'expense'].includes(edit.type)) res.edit.type = edit.type;\n  // Só a data era inválida e nada mais sobrou: pede para repetir (edit vazio por outros motivos segue como antes)\n  if (edit.date && !dataValida(edit.date) && !Object.keys(res.edit).length) return [{ json: { action: 'chat', reply: 'Não entendi o que corrigir. Pode repetir?', transcript: res.transcript } }];\n}\nreturn [{ json: res }];\n"
+      }
+    },
+    {
+      "id": "67b4da5f-0ec7-57f1-811f-db13b6ddc1be",
+      "name": "Falha da IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1750,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nreturn [{ json: { action: 'chat', reply: 'Tive um problema para falar com a IA agora. Tenta de novo em instantes.', error: true } }];\n"
+      }
+    },
+    {
+      "id": "a4e8f1b6-351d-5a25-8749-84926e99b8f2",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        0
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "POST chat": {
+      "main": [
+        [
+          {
+            "node": "Montar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedido": {
+      "main": [
+        [
+          {
+            "node": "É áudio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É áudio?": {
+      "main": [
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pedido Groq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido Groq": {
+      "main": [
+        [
+          {
+            "node": "Groq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Groq",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Groq": {
+      "main": [
+        [
+          {
+            "node": "Ler resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "main": [
+        [
+          {
+            "node": "Ler resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini reserva": {
+      "main": [
+        [
+          {
+            "node": "Ler resposta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Falha da IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler resposta": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falha da IA": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}
