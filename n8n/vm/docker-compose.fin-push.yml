@@ -1,0 +1,12 @@
+# Trecho a acrescentar em services: no ~/docker/n8n/docker-compose.yml (serviço de notificações do Fin).
+# Sem "ports": só os outros containers do projeto (o n8n) alcançam http://fin-push:8080.
+# As chaves ficam no .env (FIN_VAPID_PUBLIC, FIN_VAPID_PRIVATE), nunca no git.
+services:
+  fin-push:
+    build: ./fin-push
+    restart: always
+    environment:
+      - VAPID_PUBLIC=${FIN_VAPID_PUBLIC}
+      - VAPID_PRIVATE=${FIN_VAPID_PRIVATE}
+      # Identifica quem envia para os serviços de push; uma URL https do app serve (não precisa de e-mail)
+      - VAPID_SUBJECT=https://fin.exemplo.com.br/fin/

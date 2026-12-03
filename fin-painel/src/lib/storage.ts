@@ -6,6 +6,7 @@
 export const KEYS = {
   chartMonths: 'fin:chart-months',
   chat: 'fin:chat',
+  pushShowValues: 'fin:push-mostrar-valores',
 } as const;
 
 type Area = 'local' | 'session';

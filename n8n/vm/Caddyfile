@@ -1,9 +1,9 @@
 # Login do painel: snippet (fin_auth) gerado por fin-sessao.sh (chamado por fin-senha.sh e fin-sair-de-todos.sh)
 import /etc/caddy/fin-auth.caddy
 
-fin.exemplo.com.br {
-	# Log de acesso em JSON: o fail2ban do host lê daqui as senhas erradas (401 com Authorization).
-	# Cookie e Authorization saem como "REDACTED" (padrão do Caddy).
+# Log de acesso em JSON: o fail2ban do host lê daqui as senhas erradas (401 com Authorization).
+# Cookie e Authorization saem como "REDACTED" (padrão do Caddy). Os dois sites gravam no mesmo arquivo.
+(log_acesso) {
 	log {
 		output file /var/log/caddy/acesso.log {
 			roll_size 10MiB
@@ -11,9 +11,16 @@ fin.exemplo.com.br {
 		}
 		format json
 	}
+}
+
+# Painel FIN (app pessoal). Continua em /fin/ para não precisar recompilar o painel.
+fin.exemplo.com.br {
+	import log_acesso
+
+	redir / /fin/ 302
 
 	# Ícones e manifesto do app: o celular busca sem login ao instalar (não têm dados)
-	@fin_publico path /fin/manifest.webmanifest /fin/favicon.svg /fin/icon-192.png /fin/icon-512.png /fin/apple-touch-icon.png
+	@fin_publico path /fin/manifest.webmanifest /fin/favicon.svg /fin/icon-192.png /fin/icon-512.png /fin/apple-touch-icon.png /fin/badge-96.png
 	handle @fin_publico {
 		root * /srv/fin
 		uri strip_prefix /fin
@@ -62,9 +69,8 @@ fin.exemplo.com.br {
 		}
 	}
 
+	# Neste domínio só existe o Fin: o n8n não fica exposto por aqui
 	handle {
-		reverse_proxy n8n:5678 {
-			flush_interval -1
-		}
+		respond 404
 	}
 }

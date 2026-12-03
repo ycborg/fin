@@ -22,7 +22,15 @@ def chamar(metodo, url, corpo=None):
 
 for nome in sys.argv[1:]:
     wf = json.loads((WORKFLOWS / f'{nome}.json').read_text(encoding='utf-8'))
-    wid = (WORKFLOWS / f'{nome}.id').read_text().strip()
-    chamar('PUT', BASE + wid, {k: wf[k] for k in ('name', 'nodes', 'connections', 'settings')})
+    corpo = {k: wf[k] for k in ('name', 'nodes', 'connections', 'settings')}
+    arq_id = WORKFLOWS / f'{nome}.id'
+    if arq_id.exists():
+        wid = arq_id.read_text().strip()
+        chamar('PUT', BASE + wid, corpo)
+    else:
+        # Fluxo novo: cria e guarda o id, para as próximas publicações atualizarem o mesmo fluxo
+        wid = chamar('POST', BASE.rstrip('/'), corpo)['id']
+        arq_id.write_text(wid + '\n', encoding='utf-8')
+        print(f"{wf['name']}: criado com id {wid}")
     r = chamar('POST', BASE + wid + '/activate')
     print(f"{wf['name']}: ativo={r.get('active')}")

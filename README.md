@@ -32,6 +32,7 @@ App pessoal de finanças com um assistente de IA, o **Fin**: você escreve ou fa
 - **Calendário** do mês, **busca e filtros** nos lançamentos, **exportação** em CSV e PDF.
 - **Mais de um usuário**: cada pessoa tem o próprio login e só vê os próprios dados.
 - **Instalável no celular** (PWA) e atualiza sozinho quando sai uma versão nova.
+- **Notificações no celular**, curtas e sem insistir: conta que vence amanhã, conta que venceu sem registro, o resumo do mês e um lembrete se passar uma semana sem nenhum lançamento.
 
 ## Como funciona
 
@@ -43,7 +44,8 @@ Caddy ── login (senha + cookie de sessão por usuário), HTTPS, fail2ban con
    │  diz ao n8n quem é o usuário (cabeçalho X-Fin-Usuario)
    ▼
 n8n ── API do app (webhooks) ── Postgres (lançamentos e contas fixas, por usuário)
-   └── chat ── Groq (gpt-oss-120b, texto) → se falhar, Gemini (e áudio vai direto ao Gemini)
+   ├── chat ── Groq (gpt-oss-120b, texto) → se falhar, Gemini (e áudio vai direto ao Gemini)
+   └── avisos (9h e 20h) ── fin-push (Web Push, só na rede interna do Docker) ── celular
 backup diário: pg_dump na VM + cópia no Google Drive
 ```
 

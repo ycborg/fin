@@ -1,0 +1,10 @@
+{
+  "name": "fin-push",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Entrega as notificações Web Push do Fin (chamado pelo n8n na rede interna do Docker)",
+  "main": "server.js",
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}

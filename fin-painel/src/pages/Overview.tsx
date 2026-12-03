@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { EvolutionChart } from '../components/charts/EvolutionChart';
-import { IconPlus } from '../components/Icons';
+import { IconBell, IconPlus } from '../components/Icons';
+import { NotificationsDialog } from '../components/NotificationsDialog';
 import { LedgerRow } from '../components/LedgerRow';
 import { EmptyState } from '../components/PageHeader';
 import { useData } from '../context/DataContext';
@@ -27,6 +28,7 @@ export function Overview() {
   const actions = useTransactionActions();
   const notify = useToast();
   const [managing, setManaging] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [chartMonths, setChartMonths] = useState<ChartMonths>(() => (readJSON<number>(KEYS.chartMonths, 6) === 12 ? 12 : 6));
   const changeMonths = (m: ChartMonths) => {
     setChartMonths(m);
@@ -82,10 +84,16 @@ export function Overview() {
         <h1 className="page-top__title serif">
           {monthLabel(currentKey, 'long').split(' de ')[0]} <small>{currentKey.slice(0, 4)}</small>
         </h1>
-        <button type="button" className="btn btn--primary page-top__add" onClick={() => actions.create()} aria-label="Novo lançamento">
-          <IconPlus size={16} /> <span>Lançamento</span>
-        </button>
+        <div className="page-top__actions">
+          <button type="button" className="icon-btn" onClick={() => setNotifOpen(true)} aria-label="Notificações" title="Notificações">
+            <IconBell />
+          </button>
+          <button type="button" className="btn btn--primary page-top__add" onClick={() => actions.create()} aria-label="Novo lançamento">
+            <IconPlus size={16} /> <span>Lançamento</span>
+          </button>
+        </div>
       </header>
+      <NotificationsDialog open={notifOpen} onClose={() => setNotifOpen(false)} />
 
       <section className="hero" aria-label="Saldo do mês">
         <div>

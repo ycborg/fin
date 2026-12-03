@@ -222,6 +222,13 @@ const mockApi = {
     if (/quanto|como estou|resumo/.test(msg)) return { action: 'query', reply: 'Seu mês até agora:', query: { from: today.slice(0, 8) + '01', to: today, type: 'all', categories: [], text: null, group_by: 'category' } };
     return { action: 'chat', reply: 'Eu registro gastos e ganhos, respondo sobre seus números e corrijo lançamentos.' };
   },
+  // Sem servidor: ativar e desativar só guardam no aparelho; o teste mostra a notificação localmente
+  async pushSubscribe(_subscription: PushSubscriptionJSON, _showValues: boolean) {},
+  async pushUnsubscribe(_endpoint: string) {},
+  async pushTest(_endpoint: string) {
+    const reg = await navigator.serviceWorker.getRegistration(`${import.meta.env.BASE_URL}sw.js`);
+    await reg?.showNotification('Notificações do Fin ativadas', { body: 'Modo exemplo: esta é uma notificação de teste.', badge: `${import.meta.env.BASE_URL}badge-96.png` });
+  },
 };
 
 export const api = mock ? mockApi : {
@@ -278,5 +285,16 @@ export const api = mock ? mockApi : {
   /** Manda texto ou áudio ao Fin e devolve a intenção interpretada. */
   async chat(req: ChatRequest): Promise<FinIntent> {
     return call<FinIntent>('chat', req, CHAT_TIMEOUT_MS);
+  },
+
+  /** Notificações (fluxo "FIN Notificações"): ativa/atualiza este aparelho, desativa e manda um teste. */
+  async pushSubscribe(subscription: PushSubscriptionJSON, showValues: boolean): Promise<void> {
+    await call('push/subscribe', { subscription, showValues });
+  },
+  async pushUnsubscribe(endpoint: string): Promise<void> {
+    await call('push/unsubscribe', { endpoint });
+  },
+  async pushTest(endpoint: string): Promise<void> {
+    await call('push/test', { endpoint });
   },
 };

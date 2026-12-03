@@ -1,0 +1,711 @@
+{
+  "name": "FIN Notificações",
+  "nodes": [
+    {
+      "id": "59566532-b056-5904-9db8-8b25cdc9233f",
+      "name": "POST push/subscribe",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "path": "fin-api/push/subscribe",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "76466086-d289-5441-8f49-e0c904ae625e"
+    },
+    {
+      "id": "87d87988-131c-50c4-9799-7ae3fad9a5b9",
+      "name": "Validar inscrição",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const USUARIO = String($input.first().json.headers?.['x-fin-usuario'] ?? '');\nif (!/^[a-z][a-z0-9]{1,30}$/.test(USUARIO)) throw new Error('Usuário não identificado');\nconst HOSTS = [/^fcm\\.googleapis\\.com$/, /(^|\\.)push\\.apple\\.com$/, /^updates\\.push\\.services\\.mozilla\\.com$/, /(^|\\.)notify\\.windows\\.com$/];\n// Sem URL(): o ambiente de código do n8n não tem; o host sai de uma regex (https://host[:porta]/...)\nconst endpointValido = (e) => {\n  const m = /^https:\\/\\/([a-z0-9.-]+)(?::[0-9]+)?\\/[^\\s]*$/i.exec(String(e ?? ''));\n  return !!m && String(e).length <= 1000 && HOSTS.some((h) => h.test(m[1].toLowerCase()));\n};\n\nconst b = $input.first().json.body || {};\nconst s = b.subscription || {};\nconst p256dh = String(s.keys?.p256dh ?? ''), auth = String(s.keys?.auth ?? '');\nif (!endpointValido(s.endpoint) || !/^[A-Za-z0-9_=-]{20,200}$/.test(p256dh) || !/^[A-Za-z0-9_=-]{10,100}$/.test(auth)) throw new Error('Inscrição inválida');\nconst dados = { endpoint: String(s.endpoint), p256dh, auth, mostrar: b.showValues !== false };\nreturn [{ json: { usuario: USUARIO, b64: Buffer.from(JSON.stringify(dados), 'utf8').toString('base64') } }];\n"
+      }
+    },
+    {
+      "id": "8eca8508-9b5f-5253-ad7b-140686c1a6ba",
+      "name": "Gravar inscrição",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        500,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into push_inscricoes (usuario, endpoint, p256dh, auth, mostrar_valores)\nselect $2, x.endpoint, x.p256dh, x.auth, x.mostrar\nfrom jsonb_to_record(convert_from(decode($1, 'base64'), 'UTF8')::jsonb) as x(endpoint text, p256dh text, auth text, mostrar boolean)\non conflict (endpoint) do update set usuario = excluded.usuario, p256dh = excluded.p256dh, auth = excluded.auth,\n  mostrar_valores = excluded.mostrar_valores, desativada_em = null\nreturning mostrar_valores as \"showValues\"",
+        "options": {
+          "queryReplacement": "={{ $json.b64 }},{{ $json.usuario }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "752774f5-b478-5439-a7c9-2240d5a19086",
+      "name": "Inscrição gravada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { ok: true, showValues: $input.first().json.showValues !== false } }];"
+      }
+    },
+    {
+      "id": "2213bfa0-b226-5e2e-8541-59cee7f01b6e",
+      "name": "Responder inscrição",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        0
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "8ec6e191-83b2-524e-b506-16b01b99318d",
+      "name": "POST push/unsubscribe",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        250
+      ],
+      "parameters": {
+        "path": "fin-api/push/unsubscribe",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "8cfe9811-10db-597b-9261-22f500ce11ac"
+    },
+    {
+      "id": "88fb77ec-b597-524b-8395-d75be4794868",
+      "name": "Validar desativação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        250
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const USUARIO = String($input.first().json.headers?.['x-fin-usuario'] ?? '');\nif (!/^[a-z][a-z0-9]{1,30}$/.test(USUARIO)) throw new Error('Usuário não identificado');\nconst HOSTS = [/^fcm\\.googleapis\\.com$/, /(^|\\.)push\\.apple\\.com$/, /^updates\\.push\\.services\\.mozilla\\.com$/, /(^|\\.)notify\\.windows\\.com$/];\n// Sem URL(): o ambiente de código do n8n não tem; o host sai de uma regex (https://host[:porta]/...)\nconst endpointValido = (e) => {\n  const m = /^https:\\/\\/([a-z0-9.-]+)(?::[0-9]+)?\\/[^\\s]*$/i.exec(String(e ?? ''));\n  return !!m && String(e).length <= 1000 && HOSTS.some((h) => h.test(m[1].toLowerCase()));\n};\n\nconst endpoint = String($input.first().json.body?.endpoint ?? '');\nif (!endpointValido(endpoint)) throw new Error('Aparelho inválido');\nreturn [{ json: { usuario: USUARIO, b64: Buffer.from(JSON.stringify({ endpoint }), 'utf8').toString('base64') } }];\n"
+      }
+    },
+    {
+      "id": "e6f099c6-9b9c-5c57-be99-3b0cc4eaae43",
+      "name": "Desativar aparelho",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        500,
+        250
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update push_inscricoes set desativada_em = now()\nwhere usuario = $2 and desativada_em is null and endpoint = (convert_from(decode($1, 'base64'), 'UTF8')::jsonb)->>'endpoint'\nreturning id",
+        "options": {
+          "queryReplacement": "={{ $json.b64 }},{{ $json.usuario }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d4f53626-1855-5c76-81ea-9eb4a1302a53",
+      "name": "Aparelho desativado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        250
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { ok: true } }];"
+      }
+    },
+    {
+      "id": "d8239c45-d7d2-5dbb-ae69-3338c15b8ef8",
+      "name": "Responder desativação",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        250
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "2e32ef36-f143-5fba-a93b-0d0d4d24b180",
+      "name": "POST push/test",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        500
+      ],
+      "parameters": {
+        "path": "fin-api/push/test",
+        "httpMethod": "POST",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "e7e49f7a-41b9-5e5b-a4e8-11848412081e"
+    },
+    {
+      "id": "6d00f4bb-832b-5ff6-94f2-417ff18782f8",
+      "name": "Validar teste",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        500
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const USUARIO = String($input.first().json.headers?.['x-fin-usuario'] ?? '');\nif (!/^[a-z][a-z0-9]{1,30}$/.test(USUARIO)) throw new Error('Usuário não identificado');\nconst HOSTS = [/^fcm\\.googleapis\\.com$/, /(^|\\.)push\\.apple\\.com$/, /^updates\\.push\\.services\\.mozilla\\.com$/, /(^|\\.)notify\\.windows\\.com$/];\n// Sem URL(): o ambiente de código do n8n não tem; o host sai de uma regex (https://host[:porta]/...)\nconst endpointValido = (e) => {\n  const m = /^https:\\/\\/([a-z0-9.-]+)(?::[0-9]+)?\\/[^\\s]*$/i.exec(String(e ?? ''));\n  return !!m && String(e).length <= 1000 && HOSTS.some((h) => h.test(m[1].toLowerCase()));\n};\n\nconst endpoint = String($input.first().json.body?.endpoint ?? '');\nif (!endpointValido(endpoint)) throw new Error('Aparelho inválido');\nreturn [{ json: { usuario: USUARIO, b64: Buffer.from(JSON.stringify({ endpoint }), 'utf8').toString('base64') } }];\n"
+      }
+    },
+    {
+      "id": "86981efa-8ee4-538f-8f58-0cad571d1559",
+      "name": "Aparelho do teste",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        500,
+        500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select endpoint, p256dh, auth, mostrar_valores from push_inscricoes\nwhere usuario = $2 and desativada_em is null and endpoint = (convert_from(decode($1, 'base64'), 'UTF8')::jsonb)->>'endpoint'",
+        "options": {
+          "queryReplacement": "={{ $json.b64 }},{{ $json.usuario }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1a383858-3a55-531a-ad81-d8689b88462a",
+      "name": "Montar teste",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        500
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst i = $input.first().json;\nif (!i.endpoint) throw new Error('Este aparelho não está com as notificações ativas');\nreturn [{ json: {\n  inscricoes: [{ endpoint: i.endpoint, p256dh: i.p256dh, auth: i.auth }],\n  aviso: { title: 'Notificações do Fin ativadas', body: i.mostrar_valores\n    ? 'Os avisos de contas e o resumo do mês vão chegar aqui.'\n    : 'Os avisos vão chegar sem mostrar valores.', url: '/fin/#/visao-geral', tag: 'fin-teste' },\n} }];\n"
+      }
+    },
+    {
+      "id": "7b8563be-e647-5a7c-8992-bd3768f91e2a",
+      "name": "Enviar teste",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1000,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://fin-push:8080/enviar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inscricoes: $json.inscricoes, aviso: $json.aviso }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "96e60427-ffaf-5969-a08c-011f624ea601",
+      "name": "Resultado do teste",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        500
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst r = $input.first().json?.resultados?.[0];\nif (!r?.ok) throw new Error('O serviço de push recusou o envio' + (r?.status ? ' (' + r.status + ')' : ''));\nreturn [{ json: { ok: true } }];\n"
+      }
+    },
+    {
+      "id": "709f8fe7-bbe7-5b5d-853d-e4ca58a80b12",
+      "name": "Responder teste",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1500,
+        500
+      ],
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      }
+    },
+    {
+      "id": "d90235a7-3c0e-5e4d-84c7-25a71af0e1f6",
+      "name": "Todo dia 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        800
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bd09f9af-c903-5b9d-8d67-44920e3f5d80",
+      "name": "Todo dia 20:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1000
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 20
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "89457637-e8eb-5421-a9af-dee158caa2f0",
+      "name": "Carregar dados",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        250,
+        800
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select i.usuario,\n  (select coalesce(json_agg(json_build_object('id', c.id, 'descricao', c.descricao, 'valor', c.valor::float8, 'dia', c.dia,\n      'tipo', c.tipo, 'categoria', c.categoria)), '[]'::json)\n     from contas_fixas c where c.usuario = i.usuario and c.excluido_em is null and not c.ignorada) as contas,\n  (select coalesce(json_agg(json_build_object('descricao', l.descricao, 'valor', l.valor::float8, 'data', to_char(l.data, 'YYYY-MM-DD'),\n      'tipo', l.tipo, 'categoria', l.categoria, 'contaId', l.conta_fixa_id, 'parcelas', l.parcelas)), '[]'::json)\n     from lancamentos l where l.usuario = i.usuario and l.excluido_em is null\n       and l.data >= (date_trunc('month', (now() at time zone 'America/Sao_Paulo')) - interval '1 month')::date) as lancamentos,\n  (select to_char(max(l.criado_em) at time zone 'America/Sao_Paulo', 'YYYY-MM-DD\"T\"HH24:MI:SS') from lancamentos l\n     where l.usuario = i.usuario and l.excluido_em is null) as ultimo\nfrom (select distinct usuario from push_inscricoes where desativada_em is null) i",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e6588f07-bbc1-555e-8939-cc5054fedd83",
+      "name": "Decidir avisos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        800
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'para', 'pra', 'com', 'no', 'na', 'meu', 'minha']);\nconst palavras = (s) => String(s || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()\n  .replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w && !STOP.has(w));\nconst paga = (t, c) => {\n  if (t.contaId) return t.contaId === c.id;\n  if (t.tipo !== c.tipo || (t.parcelas ?? 1) >= 2) return false;\n  const tem = new Set(palavras(t.descricao)), precisa = palavras(c.descricao);\n  return precisa.length > 0 && precisa.every((w) => tem.has(w));\n};\nconst tz = 'America/Sao_Paulo';\nconst hoje = DateTime.now().setZone(tz).startOf('day');\nconst iso = (d) => d.toFormat('yyyy-MM-dd');\nconst mesDe = (d) => d.toFormat('yyyy-MM');\n// Dia 31 vira o último dia em meses curtos (igual ao app)\nconst vencimento = (c, d) => d.set({ day: Math.min(c.dia, d.daysInMonth) });\nconst brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\n// Resumo do mês sem centavos: \"R$ 2.700\" cabe melhor numa linha\nconst brlInteiro = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });\n// Rodada das 20h: só o aviso de semana parada; a das 9h faz contas e resumo\nconst noite = $('Todo dia 20:00').isExecuted;\nconst nomes = (l) => l.length === 1 ? l[0] : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];\nconst MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];\n\nconst out = [];\nfor (const { json: u } of $input.all()) {\n  if (!u.usuario) continue;\n  const contas = (u.contas || []).filter((c) => c.tipo === 'expense');\n  const lancs = u.lancamentos || [];\n  // Contas que vencem em `dia` e não têm lançamento no mês dela (um lançamento paga uma conta só)\n  const pendentes = (dia) => {\n    const doMes = lancs.filter((t) => t.data.slice(0, 7) === mesDe(dia));\n    const usados = new Set();\n    const lista = [];\n    for (const c of [...contas].sort((a, b) => a.dia - b.dia)) {\n      const i = doMes.findIndex((t, k) => !usados.has(k) && paga(t, c));\n      if (i >= 0) { usados.add(i); continue; }\n      if (iso(vencimento(c, dia)) === iso(dia)) lista.push(c);\n    }\n    return lista;\n  };\n\n  // Textos curtos: notificação se lê em uma ou duas linhas. Título diz o quê; corpo, quanto (ou nada).\n  const amanha = hoje.plus({ days: 1 }), ontem = hoje.minus({ days: 1 });\n  if (!noite) {\n    const vencem = pendentes(amanha);\n    if (vencem.length) {\n      const total = vencem.reduce((s, c) => s + c.valor, 0);\n      const um = vencem.length === 1;\n      const titulo = um ? vencem[0].descricao + ' vence amanhã' : vencem.length + ' contas vencem amanhã';\n      out.push({ usuario: u.usuario, chave: 'vence:' + iso(amanha), url: '/fin/#/visao-geral', tag: 'fin-vence',\n        comValores: { title: titulo, body: um ? brl(total) : brl(total) + ' no total' },\n        semValores: { title: titulo, body: um ? '' : nomes(vencem.map((c) => c.descricao)) } });\n    }\n    const atrasadas = pendentes(ontem);\n    if (atrasadas.length) {\n      const total = atrasadas.reduce((s, c) => s + c.valor, 0);\n      const um = atrasadas.length === 1;\n      const titulo = um ? atrasadas[0].descricao + ' venceu ontem' : atrasadas.length + ' contas venceram ontem';\n      out.push({ usuario: u.usuario, chave: 'atrasada:' + iso(ontem), url: '/fin/#/visao-geral', tag: 'fin-atrasada',\n        comValores: { title: titulo, body: brl(total) + ' · ainda sem registro' },\n        semValores: { title: titulo, body: 'Ainda sem registro' } });\n    }\n\n    if (hoje.day === 1) {\n      const mes = hoje.minus({ months: 1 });\n      const doMes = lancs.filter((t) => t.data.slice(0, 7) === mesDe(mes));\n      if (doMes.length) {\n        let entrou = 0, saiu = 0;\n        for (const t of doMes) t.tipo === 'income' ? (entrou += t.valor) : (saiu += t.valor);\n        const saldo = entrou - saiu;\n        const nomeMes = MESES[mes.month - 1];\n        const Nome = nomeMes[0].toUpperCase() + nomeMes.slice(1);\n        out.push({ usuario: u.usuario, chave: 'resumo:' + mesDe(mes), url: '/fin/#/visao-geral', tag: 'fin-resumo',\n          comValores: { title: Nome + ' fechou em ' + (saldo >= 0 ? '+' : '−') + brlInteiro(Math.abs(saldo)),\n                        body: 'Entrou ' + brlInteiro(entrou) + ' · saiu ' + brlInteiro(saiu) },\n          semValores: { title: 'Resumo de ' + nomeMes + ' pronto', body: '' } });\n      }\n    }\n  } else if (u.ultimo) {\n    // Uma semana sem lançar nada: pergunta uma vez por período parado (a chave é o último lançamento;\n    // lançou de novo, a chave muda e o aviso volta a valer)\n    const ultimo = DateTime.fromISO(u.ultimo).setZone(tz);\n    if (hoje.diff(ultimo.startOf('day'), 'days').days >= 7) {\n      const aviso = { title: 'Uma semana sem lançamentos', body: 'Esqueceu de anotar algo?' };\n      out.push({ usuario: u.usuario, chave: 'parado:' + ultimo.toISO(), url: '/fin/#/fin', tag: 'fin-parado', comValores: aviso, semValores: aviso });\n    }\n  }\n}\nif (!out.length) return [];\nreturn [{ json: { b64: Buffer.from(JSON.stringify(out), 'utf8').toString('base64') } }];\n"
+      }
+    },
+    {
+      "id": "fbe8fb77-13d9-500f-8e80-c3003f0267fb",
+      "name": "Reservar avisos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        750,
+        800
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with avisos as (\n  select * from jsonb_to_recordset(convert_from(decode($1, 'base64'), 'UTF8')::jsonb)\n    as x(usuario text, chave text, url text, tag text, \"comValores\" jsonb, \"semValores\" jsonb)\n),\nnovos as (\n  insert into notificacoes_enviadas (usuario, chave)\n  select usuario, chave from avisos\n  on conflict do nothing\n  returning usuario, chave\n)\nselect a.usuario, a.chave, a.url, a.tag, a.\"comValores\", a.\"semValores\",\n  (select coalesce(json_agg(json_build_object('endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth, 'mostrar', p.mostrar_valores)), '[]'::json)\n     from push_inscricoes p where p.usuario = a.usuario and p.desativada_em is null) as aparelhos\nfrom avisos a join novos n using (usuario, chave)",
+        "options": {
+          "queryReplacement": "={{ $json.b64 }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "35d9b42a-c491-5fde-96c2-7e05794b86d6",
+      "name": "Montar envios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        800
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst out = [];\nfor (const { json: a } of $input.all()) {\n  if (!a.chave) continue;\n  for (const mostrar of [true, false]) {\n    const inscricoes = (a.aparelhos || []).filter((p) => p.mostrar === mostrar).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth }));\n    if (!inscricoes.length) continue;\n    const texto = mostrar ? a.comValores : a.semValores;\n    out.push({ json: { inscricoes, aviso: { title: texto.title, body: texto.body, url: a.url, tag: a.tag } } });\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "e99ca4e6-9fdf-52b0-9391-d6c6592b6b8e",
+      "name": "Enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1250,
+        800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://fin-push:8080/enviar",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inscricoes: $json.inscricoes, aviso: $json.aviso }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a9988586-3057-5dcc-8e9e-3d215643fd86",
+      "name": "Aparelhos expirados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        800
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "\nconst endpoints = $input.all().flatMap((i) => i.json?.resultados || []).filter((r) => r.expirada && r.endpoint).map((r) => r.endpoint);\nif (!endpoints.length) return [];\nreturn [{ json: { b64: Buffer.from(JSON.stringify(endpoints), 'utf8').toString('base64') } }];\n"
+      }
+    },
+    {
+      "id": "f7b13a7e-71b7-58e9-9bce-a1202f175782",
+      "name": "Desativar expirados",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1750,
+        800
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update push_inscricoes set desativada_em = now()\nwhere desativada_em is null and endpoint in (select value from jsonb_array_elements_text(convert_from(decode($1, 'base64'), 'UTF8')::jsonb))",
+        "options": {
+          "queryReplacement": "={{ $json.b64 }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "9wQpenEyzNa2790w",
+          "name": "Postgres - Fin"
+        }
+      },
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "POST push/subscribe": {
+      "main": [
+        [
+          {
+            "node": "Validar inscrição",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar inscrição": {
+      "main": [
+        [
+          {
+            "node": "Gravar inscrição",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar inscrição": {
+      "main": [
+        [
+          {
+            "node": "Inscrição gravada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inscrição gravada": {
+      "main": [
+        [
+          {
+            "node": "Responder inscrição",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST push/unsubscribe": {
+      "main": [
+        [
+          {
+            "node": "Validar desativação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar desativação": {
+      "main": [
+        [
+          {
+            "node": "Desativar aparelho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Desativar aparelho": {
+      "main": [
+        [
+          {
+            "node": "Aparelho desativado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aparelho desativado": {
+      "main": [
+        [
+          {
+            "node": "Responder desativação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST push/test": {
+      "main": [
+        [
+          {
+            "node": "Validar teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar teste": {
+      "main": [
+        [
+          {
+            "node": "Aparelho do teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aparelho do teste": {
+      "main": [
+        [
+          {
+            "node": "Montar teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar teste": {
+      "main": [
+        [
+          {
+            "node": "Enviar teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar teste": {
+      "main": [
+        [
+          {
+            "node": "Resultado do teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado do teste": {
+      "main": [
+        [
+          {
+            "node": "Responder teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia 20:00": {
+      "main": [
+        [
+          {
+            "node": "Carregar dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia 09:00": {
+      "main": [
+        [
+          {
+            "node": "Carregar dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carregar dados": {
+      "main": [
+        [
+          {
+            "node": "Decidir avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir avisos": {
+      "main": [
+        [
+          {
+            "node": "Reservar avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservar avisos": {
+      "main": [
+        [
+          {
+            "node": "Montar envios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar envios": {
+      "main": [
+        [
+          {
+            "node": "Enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar": {
+      "main": [
+        [
+          {
+            "node": "Aparelhos expirados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aparelhos expirados": {
+      "main": [
+        [
+          {
+            "node": "Desativar expirados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "OZvB1kHiY50y_mD8Uw0zK",
+    "timezone": "America/Sao_Paulo",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}
