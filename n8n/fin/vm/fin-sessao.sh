@@ -28,7 +28,7 @@ cd "$(dirname "$0")"
 ARQ=fin-auth.caddy
 USUARIOS=fin-usuarios.txt
 MAX_AGE=7776000  # 90 dias, renovado a cada requisição autenticada
-CADDY=${FIN_CADDY:-n8n-caddy-1}  # outro container só em teste
+CADDY=${FIN_CADDY:-caddy}  # outro container só em teste
 FORMATO_USUARIO='^[a-z][a-z0-9]{1,30}$'
 FORMATO_HASH='^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$'
 

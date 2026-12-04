@@ -1,0 +1,40 @@
+# ~/docker/fin na VM: o banco do Fin e o serviço de notificações.
+# O app (fin-painel/) é servido pelo Caddy; a API é o n8n, que entra na rede "fin" para falar com o banco.
+# Nada aqui fica na rede "web": os outros projetos não alcançam o banco nem o fin-push.
+# Senhas e chaves no .env desta pasta (FIN_DB_PASSWORD, FIN_VAPID_PUBLIC, FIN_VAPID_PRIVATE), nunca no git.
+name: fin
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fin-postgres
+    restart: always
+    environment:
+      - POSTGRES_DB=fin
+      - POSTGRES_USER=fin
+      - POSTGRES_PASSWORD=${FIN_DB_PASSWORD}
+      - TZ=America/Sao_Paulo
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fin -d fin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  fin-push:
+    build: ./fin-push
+    container_name: fin-push
+    restart: always
+    environment:
+      - VAPID_PUBLIC=${FIN_VAPID_PUBLIC}
+      - VAPID_PRIVATE=${FIN_VAPID_PRIVATE}
+      # Identifica quem envia para os serviços de push; uma URL https do app serve (não precisa de e-mail)
+      - VAPID_SUBJECT=https://fin.exemplo.com.br/fin/
+
+volumes:
+  postgres_data:
+
+networks:
+  default:
+    name: fin   # o n8n entra nesta rede: alcança "postgres" e "fin-push" por estes nomes

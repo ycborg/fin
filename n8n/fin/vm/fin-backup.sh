@@ -18,7 +18,7 @@ FINAL="$DEST/fin-$(date +%Y%m%d-%H%M).sql.gz"
 TMP="$FINAL.tmp"
 trap 'rm -f "$TMP"' EXIT  # nunca deixa .tmp para trás, em falha ou sucesso
 
-cd "$HOME/docker/n8n"
+cd "$HOME/docker/fin"
 
 # pipefail faz a falha do pg_dump derrubar o pipe; o if captura sem acionar o set -e
 if ! dump | gzip > "$TMP"; then

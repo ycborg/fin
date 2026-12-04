@@ -1,9 +1,0 @@
-# NOTA (não é o compose inteiro): trecho a acrescentar no serviço caddy de ~/docker/n8n/docker-compose.yml.
-# Monta a pasta do log de acesso do Caddy no host, para o fail2ban ler.
-# O Caddy grava como root; o fail2ban lê como root. Ninguém mais precisa ler (chmod 700 na pasta).
-services:
-  caddy:
-    volumes:
-      - ./caddy-logs:/var/log/caddy
-      # (os volumes que já existem continuam: ./Caddyfile, ./fin-auth.caddy, ./fin-painel:/srv/fin:ro,
-      #  caddy_data, caddy_config)

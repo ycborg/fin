@@ -64,7 +64,8 @@ fin-painel/          app (React 19 + TypeScript + Vite, sem biblioteca de UI ou 
 n8n/fin/scripts/     geradores dos fluxos do n8n (API, chat, backup) e o publicador
 n8n/fin/workflows/   fluxos gerados (JSON importável no n8n)
 n8n/fin/vm/          banco (SQL), scripts de login/sessão e de backup
-n8n/vm/              Caddyfile, fail2ban e log de acesso
+n8n/vm/              Caddyfile, fail2ban, serviço de notificações (fin-push)
+n8n/vm/docker/       docker-compose de cada pasta na VM: caddy/, fin/ (banco + fin-push) e n8n/
 ```
 
 ## Rodar o app (modo exemplo)

@@ -1,0 +1,32 @@
+# ~/docker/caddy na VM: a porta de entrada de todos os sites (HTTPS automático).
+# Cada projeto fica na sua pasta em ~/docker e põe na rede "web" só o container que o Caddy precisa alcançar.
+# A rede é criada uma vez, fora de qualquer compose:
+#   docker network create --subnet 172.30.0.0/16 web
+name: caddy
+
+services:
+  caddy:
+    image: caddy:latest
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"   # HTTP (desafio do certificado e redirecionamento)
+      - "443:443" # HTTPS
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./logs:/var/log/caddy                       # o fail2ban do host lê logs/acesso.log
+      # Fin: login (gerado por ~/docker/fin/fin-sessao.sh) e os arquivos do app
+      - ../fin/fin-auth.caddy:/etc/caddy/fin-auth.caddy
+      - ../fin/fin-painel:/srv/fin:ro
+      - caddy_data:/data                            # certificados
+      - caddy_config:/config
+    networks:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  web:
+    external: true

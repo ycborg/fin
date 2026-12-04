@@ -6,7 +6,7 @@
 enabled  = true
 filter   = caddy-fin
 backend  = polling
-logpath  = /home/ubuntu/docker/n8n/caddy-logs/acesso.log
+logpath  = /home/ubuntu/docker/caddy/logs/acesso.log
 maxretry = 10
 findtime = 10m
 bantime  = 1h

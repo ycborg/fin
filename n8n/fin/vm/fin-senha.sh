@@ -16,7 +16,7 @@ read -rsp "Repita a senha: " SENHA2; echo
 [ "${#SENHA}" -ge 10 ] || { echo "Use pelo menos 10 caracteres."; exit 1; }
 
 # printf é builtin: a senha vai pelo stdin e não aparece no `ps`
-HASH=$(printf '%s\n' "$SENHA" | docker exec -i n8n-caddy-1 caddy hash-password)
+HASH=$(printf '%s\n' "$SENHA" | docker exec -i caddy caddy hash-password)
 unset SENHA SENHA2
 
 # Por variável de ambiente (só deste processo filho), não por argumento, para o hash não aparecer no `ps`

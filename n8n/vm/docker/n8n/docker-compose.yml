@@ -1,0 +1,45 @@
+# ~/docker/n8n na VM: só o n8n e o Gotenberg (PDF).
+# Redes: "web" (o Caddy publica o n8n), "fin" (banco e notificações do Fin) e a própria n8n_default,
+# onde também entra o Evolution (WhatsApp), para o n8n chamar http://evolution:8080.
+# Suba depois de ~/docker/fin (a rede "fin" é criada por ele).
+name: n8n
+
+services:
+  n8n:
+    image: n8nio/n8n:2.46.4
+    restart: always
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    # Sem "ports": ninguém acessa pelo IP:5678, só pelo domínio, via Caddy
+    environment:
+      - N8N_HOST=n8n.exemplo.com.br
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://n8n.exemplo.com.br
+      - TZ=America/Sao_Paulo
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - NODES_EXCLUDE=[]
+    extra_hosts:
+      - "api.telegram.org:149.154.167.220"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Backups do banco do Fin, só leitura, para o fluxo que envia ao Google Drive
+      - /home/ubuntu/backups/fin:/home/node/.n8n-files/backups-fin:ro
+    networks:
+      - default
+      - web
+      - fin
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    restart: always
+
+volumes:
+  n8n_data:
+
+networks:
+  web:
+    external: true
+  fin:
+    external: true
